@@ -21,6 +21,7 @@ import {
 } from '../utils/validatie';
 
 import { stuurReserveringsMelding } from '../utils/notificaties';
+import { voegToeAanAgenda } from '../utils/agenda';
 
 export default function ReserverenScreen() {
   const [naam, setNaam] = useState('');
@@ -67,15 +68,73 @@ export default function ReserverenScreen() {
     setToonTijd(false);
   }
 
+  // Lokale herinnering inplannen
+  async function planHerinnering(moment: Date) {
+    setBezig(true);
+
+    try {
+      const gelukt = await stuurReserveringsMelding(moment);
+
+      if (gelukt) {
+        Alert.alert(
+          'Herinnering ingesteld! 🔔',
+          'Je herinnering is ingepland voor 2 uur voor je reservering.',
+          [{ text: 'OK', onPress: resetFormulier }]
+        );
+      } else {
+        Alert.alert(
+          'Geen herinnering ingesteld',
+          'Controleer je toestemming voor meldingen en zorg dat je minimaal 2 uur van tevoren reserveert.'
+        );
+      }
+    } catch (error) {
+      console.log('Notificatiefout:', error);
+
+      Alert.alert(
+        'Fout',
+        'De herinnering kon niet worden ingesteld.'
+      );
+    } finally {
+      setBezig(false);
+    }
+  }
+
+  // Reservering toevoegen aan agenda
+  async function openAgenda(moment: Date) {
+    setBezig(true);
+
+    try {
+      await voegToeAanAgenda(moment, personen);
+
+      Alert.alert(
+        'Agenda',
+        'Controleer of je afspraak is opgeslagen en de herinnering op 2 uur van tevoren staat.',
+        [
+          { text: 'Terug' },
+          { text: 'Afronden', onPress: resetFormulier },
+        ]
+      );
+    } catch (error) {
+      console.log('Agendafout:', error);
+
+      Alert.alert(
+        'Fout',
+        'De agenda kon niet worden geopend.'
+      );
+    } finally {
+      setBezig(false);
+    }
+  }
+
   // Reservering controleren
-  async function bevestigReservering() {
+  function bevestigReservering() {
     Keyboard.dismiss();
 
     if (bezig) {
       return;
     }
 
-    // Controleren of alle velden zijn ingevuld
+    // Verplichte velden controleren
     if (!naam.trim() || !email.trim() || !datum || !tijd) {
       Alert.alert('Let op', 'Vul alle velden in.');
       return;
@@ -90,7 +149,7 @@ export default function ReserverenScreen() {
       return;
     }
 
-    // Datum en tijd controleren
+    // Datum en tijd combineren
     const reserveringsMoment = new Date(
       gekozenDatum.getFullYear(),
       gekozenDatum.getMonth(),
@@ -99,6 +158,7 @@ export default function ReserverenScreen() {
       gekozenTijd.getMinutes()
     );
 
+    // Datum en tijd controleren
     if (reserveringsMoment <= new Date()) {
       Alert.alert(
         'Ongeldige datum of tijd',
@@ -112,10 +172,10 @@ export default function ReserverenScreen() {
       gekozenTijd.getHours() * 60 +
       gekozenTijd.getMinutes();
 
-    if (minuten < 16 * 60 || minuten > 22 * 60) {
+    if (minuten < 16 * 60 || minuten > 21 * 60) {
       Alert.alert(
         'Buiten openingstijden',
-        'Je kunt reserveren tussen 16:00 en 22:00.'
+        'Je kunt reserveren tussen 16:00 en 21:00.'
       );
       return;
     }
@@ -129,22 +189,7 @@ export default function ReserverenScreen() {
       return;
     }
 
-    // Notificatie versturen
-    setBezig(true);
-
-    let meldingVerstuurd = false;
-
-    try {
-      meldingVerstuurd = await stuurReserveringsMelding(
-  reserveringsMoment
-);
-    } catch (error) {
-      console.log('Notificatie mislukt:', error);
-    } finally {
-      setBezig(false);
-    }
-
-    // Bevestigingsmelding
+    // Bevestiging en keuze voor herinnering
     Alert.alert(
       'Reservering ontvangen! 🎉',
       `Bedankt ${naam.trim()}!\n\n` +
@@ -153,13 +198,19 @@ export default function ReserverenScreen() {
         `Tijd: ${tijd}\n` +
         `Aantal personen: ${personen}\n\n` +
         'Dit is een testbevestiging.\n\n' +
-        (meldingVerstuurd
-          ? 'Je ontvangt 2 uur voor je reservering een herinnering.'
-          : 'Er kon geen notificatie worden verstuurd.'),
+        'Hoe wil je een herinnering ontvangen?',
       [
         {
-          text: 'OK',
+          text: 'Geen herinnering',
           onPress: resetFormulier,
+        },
+        {
+          text: 'Alleen herinnering',
+          onPress: () => planHerinnering(reserveringsMoment),
+        },
+        {
+          text: 'Toevoegen aan agenda',
+          onPress: () => openAgenda(reserveringsMoment),
         },
       ]
     );
@@ -172,7 +223,6 @@ export default function ReserverenScreen() {
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
-      {/* Titel */}
       <Text style={styles.title}>
         Reserveer een tafel
       </Text>
@@ -189,7 +239,7 @@ export default function ReserverenScreen() {
         </Text>
 
         <Text style={styles.infoText}>
-          Iedere dag van 16:00 tot 22:00
+          Iedere dag van 16:00 tot 21:00
         </Text>
       </View>
 
@@ -413,6 +463,18 @@ export default function ReserverenScreen() {
         </Text>
       </View>
 
+      {/* Informatie over herinneringen */}
+      <View style={styles.infoCard}>
+        <Text style={styles.infoTitle}>
+          🔔 Vergeet je reservering niet
+        </Text>
+
+        <Text style={styles.infoText}>
+          Ontvang 2 uur voor je reservering een herinnering
+          of voeg je afspraak toe aan je agenda.
+        </Text>
+      </View>
+
       {/* Bevestigingsknop */}
       <Pressable
         disabled={bezig}
@@ -480,6 +542,7 @@ const styles = StyleSheet.create({
   infoText: {
     fontSize: 14,
     color: '#555',
+    lineHeight: 22,
   },
 
   card: {
