@@ -20,6 +20,8 @@ import {
   isAantalPersonenGeldig,
 } from '../utils/validatie';
 
+import { stuurReserveringsMelding } from '../utils/notificaties';
+
 export default function ReserverenScreen() {
   const [naam, setNaam] = useState('');
   const [email, setEmail] = useState('');
@@ -32,6 +34,8 @@ export default function ReserverenScreen() {
 
   const [gekozenDatum, setGekozenDatum] = useState(new Date());
   const [gekozenTijd, setGekozenTijd] = useState(new Date());
+
+  const [bezig, setBezig] = useState(false);
 
   // Datum opmaken
   function datumOpmaak(waarde: Date) {
@@ -64,8 +68,12 @@ export default function ReserverenScreen() {
   }
 
   // Reservering controleren
-  function bevestigReservering() {
+  async function bevestigReservering() {
     Keyboard.dismiss();
+
+    if (bezig) {
+      return;
+    }
 
     // Controleren of alle velden zijn ingevuld
     if (!naam.trim() || !email.trim() || !datum || !tijd) {
@@ -73,7 +81,7 @@ export default function ReserverenScreen() {
       return;
     }
 
-    // E-mailadres controleren met de geteste functie
+    // E-mailadres controleren
     if (!isEmailGeldig(email.trim())) {
       Alert.alert(
         'Ongeldig e-mailadres',
@@ -104,21 +112,36 @@ export default function ReserverenScreen() {
       gekozenTijd.getHours() * 60 +
       gekozenTijd.getMinutes();
 
-    if (minuten < 17 * 60 || minuten > 22 * 60) {
+    if (minuten < 16 * 60 || minuten > 22 * 60) {
       Alert.alert(
         'Buiten openingstijden',
-        'Je kunt reserveren tussen 17:00 en 22:00.'
+        'Je kunt reserveren tussen 16:00 en 22:00.'
       );
       return;
     }
 
-    // Aantal personen controleren met de geteste functie
+    // Aantal personen controleren
     if (!isAantalPersonenGeldig(personen)) {
       Alert.alert(
         'Ongeldig aantal personen',
         'Kies minimaal 1 en maximaal 10 personen.'
       );
       return;
+    }
+
+    // Notificatie versturen
+    setBezig(true);
+
+    let meldingVerstuurd = false;
+
+    try {
+      meldingVerstuurd = await stuurReserveringsMelding(
+  reserveringsMoment
+);
+    } catch (error) {
+      console.log('Notificatie mislukt:', error);
+    } finally {
+      setBezig(false);
     }
 
     // Bevestigingsmelding
@@ -129,7 +152,10 @@ export default function ReserverenScreen() {
         `Datum: ${datum}\n` +
         `Tijd: ${tijd}\n` +
         `Aantal personen: ${personen}\n\n` +
-        'Dit is een testbevestiging.',
+        'Dit is een testbevestiging.\n\n' +
+        (meldingVerstuurd
+          ? 'Je ontvangt 2 uur voor je reservering een herinnering.'
+          : 'Er kon geen notificatie worden verstuurd.'),
       [
         {
           text: 'OK',
@@ -163,7 +189,7 @@ export default function ReserverenScreen() {
         </Text>
 
         <Text style={styles.infoText}>
-          Iedere dag van 17:00 tot 22:00
+          Iedere dag van 16:00 tot 22:00
         </Text>
       </View>
 
@@ -389,11 +415,17 @@ export default function ReserverenScreen() {
 
       {/* Bevestigingsknop */}
       <Pressable
-        style={styles.button}
+        disabled={bezig}
+        style={[
+          styles.button,
+          bezig && styles.disabledKnop,
+        ]}
         onPress={bevestigReservering}
       >
         <Text style={styles.buttonText}>
-          Reservering bevestigen
+          {bezig
+            ? 'Even geduld...'
+            : 'Reservering bevestigen'}
         </Text>
       </Pressable>
 

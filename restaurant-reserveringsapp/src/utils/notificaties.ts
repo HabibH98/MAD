@@ -18,21 +18,37 @@ export async function vraagToestemming() {
   return status === 'granted';
 }
 
-// Reserveringsmelding versturen
-export async function stuurReserveringsMelding() {
+// Herinnering plannen
+export async function stuurReserveringsMelding(
+  reserveringsMoment: Date
+) {
+  // Twee uur voor de reservering berekenen
+  const herinneringMoment = new Date(
+    reserveringsMoment.getTime() - 2 * 60 * 60 * 1000
+  );
+
+  // Controleren of de herinnering in de toekomst ligt
+  if (herinneringMoment <= new Date()) {
+    return false;
+  }
+
   const toestemming = await vraagToestemming();
 
   if (!toestemming) {
     return false;
   }
 
+  // Notificatie inplannen
   await Notifications.scheduleNotificationAsync({
     content: {
-      title: 'Mijn Restaurant 🍽️',
-      body: 'Bedankt voor je reservering! Graag tot ziens.',
+      title: 'Reserveringsherinnering 🍽️',
+      body: 'Vergeet je reservering niet! Over 2 uur verwachten wij je in ons restaurant.',
       sound: true,
     },
-    trigger: null,
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: herinneringMoment,
+    },
   });
 
   return true;
