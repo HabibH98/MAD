@@ -15,6 +15,11 @@ import {
 
 import DateTimePicker from '@react-native-community/datetimepicker';
 
+import {
+  isEmailGeldig,
+  isAantalPersonenGeldig,
+} from '../utils/validatie';
+
 export default function ReserverenScreen() {
   const [naam, setNaam] = useState('');
   const [email, setEmail] = useState('');
@@ -62,14 +67,14 @@ export default function ReserverenScreen() {
   function bevestigReservering() {
     Keyboard.dismiss();
 
+    // Controleren of alle velden zijn ingevuld
     if (!naam.trim() || !email.trim() || !datum || !tijd) {
       Alert.alert('Let op', 'Vul alle velden in.');
       return;
     }
 
-    const emailControle = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    if (!emailControle.test(email.trim())) {
+    // E-mailadres controleren met de geteste functie
+    if (!isEmailGeldig(email.trim())) {
       Alert.alert(
         'Ongeldig e-mailadres',
         'Vul een geldig e-mailadres in.'
@@ -77,6 +82,7 @@ export default function ReserverenScreen() {
       return;
     }
 
+    // Datum en tijd controleren
     const reserveringsMoment = new Date(
       gekozenDatum.getFullYear(),
       gekozenDatum.getMonth(),
@@ -93,6 +99,7 @@ export default function ReserverenScreen() {
       return;
     }
 
+    // Openingstijden controleren
     const minuten =
       gekozenTijd.getHours() * 60 +
       gekozenTijd.getMinutes();
@@ -105,7 +112,8 @@ export default function ReserverenScreen() {
       return;
     }
 
-    if (personen < 1 || personen > 10) {
+    // Aantal personen controleren met de geteste functie
+    if (!isAantalPersonenGeldig(personen)) {
       Alert.alert(
         'Ongeldig aantal personen',
         'Kies minimaal 1 en maximaal 10 personen.'
